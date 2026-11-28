@@ -2,12 +2,15 @@ package com.avantt_backend.controller;
 
 import com.avantt_backend.dto.RegisterRequestDTO;
 import com.avantt_backend.dto.RegisterOrganizacaoRequestDTO;
+import com.avantt_backend.dto.AuthRequestDTO;
 import com.avantt_backend.service.AuthService;
 import com.avantt_backend.service.OrganizacaoService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
 
 import static com.avantt_backend.util.Mensagens.MENSAGEM_EMAIL_CADASTRADO_409;
 
@@ -39,6 +42,7 @@ public class PublicAuthController {
     }
 
     @PostMapping("/auth/register-organizacao")
+    @Transactional
     public ResponseEntity<?> registerOrganizacao(@Valid @RequestBody RegisterOrganizacaoRequestDTO req) {
         // Normalize nested or flattened payloads
         var orgReq = req.getOrganizacao();
@@ -69,11 +73,27 @@ public class PublicAuthController {
 
         var createdUser = authService.register(userReq, orgId);
         if (createdUser == null) throw new com.avantt_backend.exception.ConflictException(MENSAGEM_EMAIL_CADASTRADO_409);
+
+        AuthRequestDTO loginRequest = new AuthRequestDTO();
+        loginRequest.setEmail(userReq.getEmail());
+        loginRequest.setPassword(userReq.getPassword());
+
+        var session = authService.login(loginRequest);
+        if (session == null
+                || session.isRequiresFirstAccessValidation()
+                || session.getToken() == null) {
+            throw new IllegalStateException(
+                    "Não foi possível iniciar a sessão após o cadastro.");
+        }
+
         java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
         resp.put("organizacao", createdOrg);
         resp.put("organization", createdOrg);
         resp.put("usuario", createdUser);
-        resp.put("user", createdUser);
-        return ResponseEntity.status(201).body(resp);
+        resp.put("user", session.getUser());
+        resp.put("token", session.getToken());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header("Authorization", "Bearer " + session.getToken())
+                .body(resp);
     }
 }

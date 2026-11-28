@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -105,6 +106,27 @@ class TarefaControllerTest {
                 .andExpect(status().isOk());
 
         verify(tarefaService).updateAssignee(eq(5), eq(3));
+    }
+
+    @Test
+    void patchStatus_shouldSaveAndReturnRealizedHours() throws Exception {
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        LocalDate startDate = LocalDate.of(2026, 12, 11);
+        TarefaResponseDTO response = new TarefaResponseDTO();
+        response.setId("5");
+        response.setHoursSpent(hoursSpent);
+        response.setStartDate(startDate);
+        when(tarefaService.updateStatus(eq(5), eq(2), eq(startDate), eq(hoursSpent)))
+                .thenReturn(response);
+
+        mockMvc.perform(patch("/api/tarefas/5/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statusId\":2,\"startDate\":\"2026-12-11\",\"hoursSpent\":4.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hoursSpent").value(4.5))
+                .andExpect(jsonPath("$.startDate").value("2026-12-11"));
+
+        verify(tarefaService).updateStatus(eq(5), eq(2), eq(startDate), eq(hoursSpent));
     }
 
     @Test

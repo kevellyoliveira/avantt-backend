@@ -1,6 +1,7 @@
 package com.avantt_backend.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -40,6 +41,9 @@ public class Tarefa {
 
     @Column(name = "horas_estimadas")
     private Integer estimatedHours;
+
+    @Column(name = "horas_realizadas")
+    private BigDecimal hoursSpent;
 
     @Column(name = "is_subtarefa")
     private Boolean isSubtarefa;
@@ -229,6 +233,14 @@ public class Tarefa {
 
     public void setEstimatedHours(Integer estimatedHours) {
         this.estimatedHours = estimatedHours;
+    }
+
+    public BigDecimal getHoursSpent() {
+        return hoursSpent;
+    }
+
+    public void setHoursSpent(BigDecimal hoursSpent) {
+        this.hoursSpent = hoursSpent;
     }
 
     public String getBlockedBy() {

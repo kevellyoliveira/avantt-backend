@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -374,14 +375,13 @@ public class AuthService {
     private UsuarioResponseDTO toResponseDTO(Usuario usuario) {
 
         UsuarioResponseDTO dto = new UsuarioResponseDTO();
-        String papel = usuario.getPapel();
-
+        String papel = papelPeloPerfil(usuario);
         if (papel == null || papel.isBlank()) {
-            papel = papelPeloPerfil(usuario);
-            if (papel != null) {
-                usuario.setPapel(papel);
-                usuarioRepository.save(usuario);
-            }
+            papel = usuario.getPapel();
+        }
+        if (!Objects.equals(papel, usuario.getPapel())) {
+            usuario.setPapel(papel);
+            usuarioRepository.save(usuario);
         }
 
         dto.setId(

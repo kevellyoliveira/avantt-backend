@@ -3,10 +3,12 @@ package com.avantt_backend.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.FutureOrPresent;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -35,7 +37,12 @@ public class TarefaRequestDTO {
     @FutureOrPresent(message = "Data de entrega deve ser hoje ou no futuro")
     private LocalDate plannedEnd;
 
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate startDate;
+
     private Integer estimatedHours;
+    @DecimalMin(value = "0.0", message = "Horas realizadas não podem ser negativas")
+    private BigDecimal hoursSpent;
     private String blockedBy;
     private List<Integer> tagIds;
     @Size(max = 1000, message = "Descrição deve ter no máximo 1000 caracteres")
@@ -76,8 +83,14 @@ public class TarefaRequestDTO {
     public LocalDate getPlannedEnd() { return plannedEnd; }
     public void setPlannedEnd(LocalDate plannedEnd) { this.plannedEnd = plannedEnd; }
 
+    public LocalDate getStartDate() { return startDate; }
+    public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
     public Integer getEstimatedHours() { return estimatedHours; }
     public void setEstimatedHours(Integer estimatedHours) { this.estimatedHours = estimatedHours; }
+
+    public BigDecimal getHoursSpent() { return hoursSpent; }
+    public void setHoursSpent(BigDecimal hoursSpent) { this.hoursSpent = hoursSpent; }
 
     public String getBlockedBy() { return blockedBy; }
     public void setBlockedBy(String blockedBy) { this.blockedBy = blockedBy; }

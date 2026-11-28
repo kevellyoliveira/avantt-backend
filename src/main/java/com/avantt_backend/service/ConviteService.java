@@ -208,10 +208,6 @@ public class ConviteService {
     }
 
     private void preencherPapelPeloPerfil(Usuario usuario) {
-        if (usuario.getPapel() != null && !usuario.getPapel().isBlank()) {
-            return;
-        }
-
         if (usuario.getPerfilId() == null) {
             return;
         }

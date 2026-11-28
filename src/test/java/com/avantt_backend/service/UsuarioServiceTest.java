@@ -3,10 +3,12 @@ package com.avantt_backend.service;
 
 import com.avantt_backend.dto.UsuarioRequestDTO;
 import com.avantt_backend.dto.UsuarioResponseDTO;
+import com.avantt_backend.entity.Perfil;
 import com.avantt_backend.entity.Usuario;
 import com.avantt_backend.exception.ConflictException;
 import com.avantt_backend.exception.ResourceNotFoundException;
 import com.avantt_backend.repository.ExistenceRepository;
+import com.avantt_backend.repository.PerfilRepository;
 import com.avantt_backend.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
@@ -43,6 +45,9 @@ class UsuarioServiceTest {
 
     @Mock
     private ExistenceRepository existenceRepository;
+
+    @Mock
+    private PerfilRepository perfilRepository;
 
     @Mock
     private EntityManager em;
@@ -94,12 +99,19 @@ class UsuarioServiceTest {
 
         UsuarioRequestDTO dto =
                 buildRequest("Bruno Lima", "bruno@example.com", 2);
+        dto.setPapel(null);
 
         when(usuarioRepository.existsByEmail(dto.getEmail()))
                 .thenReturn(false);
 
         when(existenceRepository.existsPerfilById(dto.getPerfilId()))
                 .thenReturn(true);
+
+        Perfil perfil = new Perfil();
+        perfil.setId(dto.getPerfilId());
+        perfil.setNome("Desenvolvedor");
+        when(perfilRepository.findById(dto.getPerfilId()))
+                .thenReturn(Optional.of(perfil));
 
         when(usuarioRepository.save(any(Usuario.class)))
                 .thenAnswer(invocation -> {
@@ -125,6 +137,7 @@ class UsuarioServiceTest {
 
         verify(usuarioRepository).existsByEmail(dto.getEmail());
         verify(existenceRepository).existsPerfilById(dto.getPerfilId());
+        verify(perfilRepository).findById(dto.getPerfilId());
 
         verify(usuarioRepository).save(argThat(usuario ->
                 ORGANIZACAO_ID.equals(usuario.getOrganizacaoId())
@@ -158,6 +171,7 @@ class UsuarioServiceTest {
 
         verify(usuarioRepository).existsByEmail(dto.getEmail());
         verify(existenceRepository).existsPerfilById(dto.getPerfilId());
+        verifyNoInteractions(perfilRepository);
         verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 

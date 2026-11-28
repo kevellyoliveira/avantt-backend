@@ -58,6 +58,7 @@ class ConviteServiceTest {
         usuario.setEmail("ana@example.com");
         usuario.setCargo("QA");
         usuario.setPerfilId(3);
+        usuario.setPapel(expectedRole.equals("developer") ? "manager" : "developer");
         usuario.setSenha(new BCryptPasswordEncoder().encode("password"));
         usuario.setPrimeiroAcessoValidado(false);
         usuario.setConviteTokenHash(hashCode(code));

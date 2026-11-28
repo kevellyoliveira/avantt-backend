@@ -147,6 +147,7 @@ class AuthServiceTest {
         usuario.setEmail("legacy@example.com");
         usuario.setCargo("QA");
         usuario.setPerfilId(3);
+        usuario.setPapel("manager");
         usuario.setSenha(new BCryptPasswordEncoder().encode("secret"));
         usuario.setPrimeiroAcessoValidado(true);
 

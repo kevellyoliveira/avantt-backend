@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Arrays;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -100,11 +102,13 @@ class UsuarioControllerTest {
         req.setName("Bruno");
         req.setEmail("bruno@example.com");
         req.setPerfilId(2);
+        req.setPapel("developer");
 
         UsuarioResponseDTO resp = new UsuarioResponseDTO();
         resp.setId("1");
         resp.setName("Bruno");
         resp.setEmail("bruno@example.com");
+        resp.setPapel("developer");
 
         configurarAutenticacao();
 
@@ -117,13 +121,17 @@ class UsuarioControllerTest {
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("1"))
-                .andExpect(jsonPath("$.name").value("Bruno"));
+                .andExpect(jsonPath("$.name").value("Bruno"))
+                .andExpect(jsonPath("$.papel").value("developer"));
 
         verify(authService).obterUsuarioAutenticado(TOKEN);
 
+        ArgumentCaptor<UsuarioRequestDTO> requestCaptor =
+                ArgumentCaptor.forClass(UsuarioRequestDTO.class);
         verify(usuarioService).create(
-                any(UsuarioRequestDTO.class),
+                requestCaptor.capture(),
                 eq(ORGANIZACAO_ID));
+        assertEquals("developer", requestCaptor.getValue().getPapel());
     }
 
     @Test

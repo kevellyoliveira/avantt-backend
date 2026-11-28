@@ -4,10 +4,12 @@ package com.avantt_backend.service;
 import com.avantt_backend.dto.TasksDTO;
 import com.avantt_backend.dto.UsuarioResponseDTO;
 import com.avantt_backend.dto.UsuarioRequestDTO;
+import com.avantt_backend.entity.Perfil;
 import com.avantt_backend.entity.Usuario;
 import com.avantt_backend.exception.ConflictException;
 import com.avantt_backend.exception.ResourceNotFoundException;
 import com.avantt_backend.repository.ExistenceRepository;
+import com.avantt_backend.repository.PerfilRepository;
 import com.avantt_backend.repository.UsuarioRepository;
 
 import jakarta.persistence.EntityManager;
@@ -23,16 +25,19 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final ExistenceRepository existenceRepository;
+    private final PerfilRepository perfilRepository;
 
     @PersistenceContext
     private EntityManager em;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
-            ExistenceRepository existenceRepository) {
+            ExistenceRepository existenceRepository,
+            PerfilRepository perfilRepository) {
 
         this.usuarioRepository = usuarioRepository;
         this.existenceRepository = existenceRepository;
+        this.perfilRepository = perfilRepository;
     }
 
     /*
@@ -68,7 +73,6 @@ public class UsuarioService {
         entity.setNome(dto.getName());
         entity.setEmail(dto.getEmail());
         entity.setCargo(dto.getRole());
-        entity.setPapel(dto.getPapel());
 
         if (!existenceRepository.existsPerfilById(dto.getPerfilId())) {
             throw new ResponseStatusException(
@@ -77,6 +81,12 @@ public class UsuarioService {
         }
 
         entity.setPerfilId(dto.getPerfilId());
+        entity.setPapel(
+                perfilRepository.findById(dto.getPerfilId())
+                        .map(Perfil::getNome)
+                        .flatMap(PerfilRoleMapper::fromProfileName)
+                        .orElseGet(() -> dto.getPapel())
+        );
 
         Usuario saved = usuarioRepository.save(entity);
 

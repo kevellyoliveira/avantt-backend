@@ -31,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -315,12 +316,20 @@ public class TarefaService {
         if (dto.getPlannedEnd() != null) {
             t.setPlannedEnd(dto.getPlannedEnd());
         }
+        if (dto.getStartDate() != null) {
+            t.setDataInicio(dto.getStartDate());
+        }
 
         // Horas estimadas.
         t.setEstimatedHours(
                 dto.getEstimatedHours() == null
                         ? 0
                         : dto.getEstimatedHours()
+        );
+        t.setHoursSpent(
+                dto.getHoursSpent() == null
+                        ? BigDecimal.ZERO
+                        : dto.getHoursSpent()
         );
 
         // Dias de atraso.
@@ -557,9 +566,17 @@ public class TarefaService {
             t.setPlannedEnd(dto.getPlannedEnd());
         }
 
+        if (dto.getStartDate() != null) {
+            t.setDataInicio(dto.getStartDate());
+        }
+
         // Horas estimadas.
         if (dto.getEstimatedHours() != null) {
             t.setEstimatedHours(dto.getEstimatedHours());
+        }
+
+        if (dto.getHoursSpent() != null) {
+            t.setHoursSpent(dto.getHoursSpent());
         }
 
         // Bloqueio.
@@ -1023,6 +1040,15 @@ public class TarefaService {
     public TarefaResponseDTO updateStatus(
             Integer tarefaId,
             Integer statusId) {
+        return updateStatus(tarefaId, statusId, null, null);
+    }
+
+    @Transactional
+    public TarefaResponseDTO updateStatus(
+            Integer tarefaId,
+            Integer statusId,
+            LocalDate startDate,
+            BigDecimal hoursSpent) {
 
         var tOpt = tarefaRepository.findById(tarefaId);
 
@@ -1059,6 +1085,13 @@ public class TarefaService {
         t.setStatus(
                 statusNorm == null ? "planejada" : statusNorm
         );
+
+        if (startDate != null) {
+            t.setDataInicio(startDate);
+        }
+        if (hoursSpent != null) {
+            t.setHoursSpent(hoursSpent);
+        }
 
         Tarefa saved = tarefaRepository.save(t);
 
@@ -1272,11 +1305,17 @@ public class TarefaService {
         );
 
         r.setPlannedEnd(t.getPlannedEnd());
+        r.setStartDate(t.getDataInicio());
 
         r.setEstimatedHours(
                 t.getEstimatedHours() == null
                         ? 0
                         : t.getEstimatedHours()
+        );
+        r.setHoursSpent(
+                t.getHoursSpent() == null
+                        ? BigDecimal.ZERO
+                        : t.getHoursSpent()
         );
 
         r.setBlockedBy(t.getBlockedBy());

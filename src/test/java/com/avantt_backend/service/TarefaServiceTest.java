@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -148,6 +149,8 @@ class TarefaServiceTest {
 
         TarefaRequestDTO dto = buildValidDto();
         dto.setPlannedEnd(LocalDate.now());
+        LocalDate startDate = LocalDate.now().minusDays(1);
+        dto.setStartDate(startDate);
 
         Projeto projeto = new Projeto();
 
@@ -206,6 +209,7 @@ class TarefaServiceTest {
 
         assertNotNull(res);
         assertEquals("100", res.getId());
+        assertEquals(startDate, res.getStartDate());
 
         verify(tarefaRepository).save(any(Tarefa.class));
         verify(tarefaTagRepository).deleteByIdTarefaId(100);
@@ -325,13 +329,44 @@ class TarefaServiceTest {
                         new SprintService.ProgressInfo(3, 1, 33)
                 );
 
-        TarefaResponseDTO res = tarefaService.updateStatus(5, 2);
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        LocalDate startDate = LocalDate.now();
+        TarefaResponseDTO res =
+                tarefaService.updateStatus(5, 2, startDate, hoursSpent);
 
         assertNotNull(res);
         assertEquals(33, res.getSprintProgress());
+        assertEquals(hoursSpent, res.getHoursSpent());
+        assertEquals(startDate, tarefa.getDataInicio());
+        assertEquals(startDate, res.getStartDate());
 
         verify(tarefaRepository).flush();
         verify(sprintService).recalculateAndPersistProgress(2);
+    }
+
+    @Test
+    void update_savesAndReturnsStartDateAndRealizedHours() {
+        Tarefa tarefa = new Tarefa();
+        tarefa.setId(5);
+        tarefa.setStatusId(1);
+        when(tarefaRepository.findById(5)).thenReturn(Optional.of(tarefa));
+        when(tarefaRepository.save(any(Tarefa.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(statusTarefaRepository.findById(1))
+                .thenReturn(Optional.of(new Status()));
+
+        LocalDate startDate = LocalDate.of(2026, 12, 11);
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        TarefaRequestDTO request = new TarefaRequestDTO();
+        request.setStartDate(startDate);
+        request.setHoursSpent(hoursSpent);
+
+        TarefaResponseDTO response = tarefaService.update(5, request);
+
+        assertEquals(startDate, tarefa.getDataInicio());
+        assertEquals(hoursSpent, tarefa.getHoursSpent());
+        assertEquals(startDate, response.getStartDate());
+        assertEquals(hoursSpent, response.getHoursSpent());
     }
 
 

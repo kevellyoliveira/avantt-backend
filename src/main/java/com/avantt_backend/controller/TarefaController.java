@@ -2,6 +2,7 @@ package com.avantt_backend.controller;
 
 import com.avantt_backend.dto.TarefaRequestDTO;
 import com.avantt_backend.dto.TarefaResponseDTO;
+import com.avantt_backend.dto.TarefaStatusUpdateRequestDTO;
 import com.avantt_backend.entity.Usuario;
 import com.avantt_backend.service.AuthService;
 import com.avantt_backend.service.ProjetoService;
@@ -212,12 +213,16 @@ public class TarefaController {
         content = @Content(mediaType = "application/json", schema = @Schema(implementation = com.avantt_backend.dto.TarefaResponseDTO.class), examples = {
             @ExampleObject(name = "Tarefa status updated example", value = "{\"id\":\"14\",\"title\":\"Corrigir bug do login\",\"project\":\"Portal Corporativo\",\"sprint\":\"Sprint 03 - Melhorias\",\"assignee\":\"Bruno Henrique Lima\",\"priority\":\"alta\",\"status\":\"concluída\",\"statusId\":3,\"sprintProgress\":67}")
         }))
-    public ResponseEntity<?> patchStatus(@PathVariable Integer id, @RequestBody(description = "Corpo: { \"statusId\": <id> } - campo statusId é obrigatório", required = true,
-            content = @Content(mediaType = "application/json", examples = {
-                    @ExampleObject(name = "Patch status example", value = "{\"statusId\": 3}")
-            })) @org.springframework.web.bind.annotation.RequestBody java.util.Map<String, Integer> body) {
-        Integer statusId = body.get("statusId");
-        var updated = tarefaService.updateStatus(id, statusId);
+    public ResponseEntity<?> patchStatus(@PathVariable Integer id, @RequestBody(description = "Atualiza o status, a data de início e as horas realizadas da tarefa.", required = true,
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = TarefaStatusUpdateRequestDTO.class), examples = {
+                    @ExampleObject(name = "Patch status example", value = "{\"statusId\":3,\"startDate\":\"2026-12-11\",\"hoursSpent\":4.5}")
+            })) @Valid @org.springframework.web.bind.annotation.RequestBody TarefaStatusUpdateRequestDTO request) {
+        var updated = tarefaService.updateStatus(
+                id,
+                request.getStatusId(),
+                request.getStartDate(),
+                request.getHoursSpent()
+        );
         return ResponseEntity.ok(updated);
     }
 }
