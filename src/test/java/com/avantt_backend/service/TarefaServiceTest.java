@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -115,6 +116,18 @@ class TarefaServiceTest {
     }
 
     @Test
+    void listAll_withProjectIdQueriesOnlyThatProjectsTasks() {
+        when(tarefaRepository.findByProjetoId(42)).thenReturn(List.of());
+
+        List<TarefaResponseDTO> result =
+                tarefaService.listAll("42", null, null);
+
+        assertTrue(result.isEmpty());
+        verify(tarefaRepository).findByProjetoId(42);
+        verify(tarefaRepository, never()).findAll();
+    }
+
+    @Test
     void create_throwsWhenProjectNotFound() {
 
         TarefaRequestDTO dto = new TarefaRequestDTO();
@@ -135,11 +148,16 @@ class TarefaServiceTest {
     void create_withValidData_savesAndSchedulesRecalc() {
 
         TarefaRequestDTO dto = buildValidDto();
+        dto.setPlannedEnd(LocalDate.now());
+        LocalDate startDate = LocalDate.now().minusDays(1);
+        dto.setStartDate(startDate);
 
         Projeto projeto = new Projeto();
 
         projeto.setId(1);
         projeto.setName("P");
+        projeto.setStartDate(LocalDate.now().minusDays(1));
+        projeto.setEndDate(LocalDate.now().plusDays(20));
 
         when(projetoRepository.findById(1))
                 .thenReturn(Optional.of(projeto));
@@ -149,6 +167,7 @@ class TarefaServiceTest {
         sprint.setId(2);
         sprint.setProjetoId(1);
         sprint.setNome("S");
+        sprint.setDataInicio(LocalDate.now().minusDays(5));
         sprint.setDataFim(LocalDate.now().plusDays(10));
 
         when(sprintRepository.findById(2))
@@ -190,6 +209,7 @@ class TarefaServiceTest {
 
         assertNotNull(res);
         assertEquals("100", res.getId());
+        assertEquals(startDate, res.getStartDate());
 
         verify(tarefaRepository).save(any(Tarefa.class));
         verify(tarefaTagRepository).deleteByIdTarefaId(100);
@@ -220,19 +240,6 @@ class TarefaServiceTest {
         when(sprintRepository.findById(2))
                 .thenReturn(Optional.of(sprint));
 
-        Prioridade prioridade = buildPrioridade();
-
-        when(prioridadeRepository.findById(1))
-                .thenReturn(Optional.of(prioridade));
-
-        Status status = new Status();
-
-        status.setId(1);
-        status.setNome("To Do");
-
-        when(statusTarefaRepository.findById(1))
-                .thenReturn(Optional.of(status));
-
         dto.setPlannedEnd(LocalDate.now().plusDays(5));
 
         ApiException ex = assertThrows(
@@ -244,6 +251,34 @@ class TarefaServiceTest {
                 ex.getMessage().contains("data de fim da sprint")
         );
 
+        verify(tarefaRepository, never()).save(any(Tarefa.class));
+    }
+
+    @Test
+    void create_plannedEndAfterProject_throwsApiException() {
+        TarefaRequestDTO dto = buildValidDto();
+        dto.setPlannedEnd(LocalDate.now().plusDays(5));
+
+        Projeto projeto = new Projeto();
+        projeto.setId(1);
+        projeto.setName("P");
+        projeto.setStartDate(LocalDate.now().minusDays(1));
+        projeto.setEndDate(LocalDate.now().plusDays(3));
+        when(projetoRepository.findById(1)).thenReturn(Optional.of(projeto));
+
+        Sprint sprint = new Sprint();
+        sprint.setId(2);
+        sprint.setProjetoId(1);
+        sprint.setDataInicio(LocalDate.now().minusDays(1));
+        sprint.setDataFim(LocalDate.now().plusDays(10));
+        when(sprintRepository.findById(2)).thenReturn(Optional.of(sprint));
+
+        ApiException exception = assertThrows(
+                ApiException.class,
+                () -> tarefaService.create(dto)
+        );
+
+        assertTrue(exception.getMessage().contains("fim do projeto"));
         verify(tarefaRepository, never()).save(any(Tarefa.class));
     }
 
@@ -294,13 +329,44 @@ class TarefaServiceTest {
                         new SprintService.ProgressInfo(3, 1, 33)
                 );
 
-        TarefaResponseDTO res = tarefaService.updateStatus(5, 2);
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        LocalDate startDate = LocalDate.now();
+        TarefaResponseDTO res =
+                tarefaService.updateStatus(5, 2, startDate, hoursSpent);
 
         assertNotNull(res);
         assertEquals(33, res.getSprintProgress());
+        assertEquals(hoursSpent, res.getHoursSpent());
+        assertEquals(startDate, tarefa.getDataInicio());
+        assertEquals(startDate, res.getStartDate());
 
         verify(tarefaRepository).flush();
         verify(sprintService).recalculateAndPersistProgress(2);
+    }
+
+    @Test
+    void update_savesAndReturnsStartDateAndRealizedHours() {
+        Tarefa tarefa = new Tarefa();
+        tarefa.setId(5);
+        tarefa.setStatusId(1);
+        when(tarefaRepository.findById(5)).thenReturn(Optional.of(tarefa));
+        when(tarefaRepository.save(any(Tarefa.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(statusTarefaRepository.findById(1))
+                .thenReturn(Optional.of(new Status()));
+
+        LocalDate startDate = LocalDate.of(2026, 12, 11);
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        TarefaRequestDTO request = new TarefaRequestDTO();
+        request.setStartDate(startDate);
+        request.setHoursSpent(hoursSpent);
+
+        TarefaResponseDTO response = tarefaService.update(5, request);
+
+        assertEquals(startDate, tarefa.getDataInicio());
+        assertEquals(hoursSpent, tarefa.getHoursSpent());
+        assertEquals(startDate, response.getStartDate());
+        assertEquals(hoursSpent, response.getHoursSpent());
     }
 
 
@@ -354,6 +420,26 @@ class TarefaServiceTest {
 
         // Não deve mais buscar os usuários pela sprint.
         verifyNoInteractions(sprintUsuarioRepository);
+    }
+
+    @Test
+    void listAllForProjects_withNoAccessibleProjectsReturnsEmptyWithoutQueryingAllTasks() {
+        var result = tarefaService.listAllForProjects(List.of(), null, null, null);
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(tarefaRepository);
+    }
+
+    @Test
+    void listAllForProjects_usesOnlyAccessibleProjectIds() {
+        when(tarefaRepository.findByProjetoIdIn(List.of(23)))
+                .thenReturn(List.of());
+
+        var result = tarefaService.listAllForProjects(List.of(23), null, null, null);
+
+        assertTrue(result.isEmpty());
+        verify(tarefaRepository).findByProjetoIdIn(List.of(23));
+        verify(tarefaRepository, never()).findAll();
     }
 
 }

@@ -2,7 +2,10 @@ package com.avantt_backend.controller;
 
 import com.avantt_backend.dto.TarefaRequestDTO;
 import com.avantt_backend.dto.TarefaResponseDTO;
+import com.avantt_backend.entity.Usuario;
 import com.avantt_backend.exception.GlobalExceptionHandler;
+import com.avantt_backend.service.AuthService;
+import com.avantt_backend.service.ProjetoService;
 import com.avantt_backend.service.TarefaService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -18,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -37,6 +41,12 @@ class TarefaControllerTest {
 
     @Mock
     private TarefaService tarefaService;
+
+    @Mock
+    private ProjetoService projetoService;
+
+    @Mock
+    private AuthService authService;
 
     @InjectMocks
     private com.avantt_backend.controller.TarefaController tarefaController;
@@ -99,15 +109,79 @@ class TarefaControllerTest {
     }
 
     @Test
+    void patchStatus_shouldSaveAndReturnRealizedHours() throws Exception {
+        BigDecimal hoursSpent = new BigDecimal("4.5");
+        LocalDate startDate = LocalDate.of(2026, 12, 11);
+        TarefaResponseDTO response = new TarefaResponseDTO();
+        response.setId("5");
+        response.setHoursSpent(hoursSpent);
+        response.setStartDate(startDate);
+        when(tarefaService.updateStatus(eq(5), eq(2), eq(startDate), eq(hoursSpent)))
+                .thenReturn(response);
+
+        mockMvc.perform(patch("/api/tarefas/5/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statusId\":2,\"startDate\":\"2026-12-11\",\"hoursSpent\":4.5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hoursSpent").value(4.5))
+                .andExpect(jsonPath("$.startDate").value("2026-12-11"));
+
+        verify(tarefaService).updateStatus(eq(5), eq(2), eq(startDate), eq(hoursSpent));
+    }
+
+    @Test
     void getList_shouldReturn200() throws Exception {
         TarefaResponseDTO t1 = new TarefaResponseDTO(); t1.setId("1"); t1.setTitle("A");
         TarefaResponseDTO t2 = new TarefaResponseDTO(); t2.setId("2"); t2.setTitle("B");
-        when(tarefaService.listAll(any(), any(), any())).thenReturn(List.of(t1,t2));
+        Usuario usuario = authenticatedUser();
+        when(authService.obterUsuarioAutenticado("valid-token")).thenReturn(usuario);
+        when(projetoService.listarIdsPorOrganizacaoOuMembro(8, 21))
+                .thenReturn(List.of(23, 24));
+        when(tarefaService.listAllForProjects(List.of(23, 24), null, null, null))
+                .thenReturn(List.of(t1, t2));
 
-        mockMvc.perform(get("/api/tarefas").accept(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/api/tarefas")
+                        .header("Authorization", "Bearer valid-token")
+                        .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)));
 
-        verify(tarefaService).listAll(null, null, null);
+        verify(tarefaService).listAllForProjects(
+                List.of(23, 24),
+                null,
+                null,
+                null
+        );
+    }
+
+    @Test
+    void getList_withoutToken_shouldReturn401() throws Exception {
+        mockMvc.perform(get("/api/tarefas"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(authService, projetoService, tarefaService);
+    }
+
+    @Test
+    void getList_withInaccessibleProject_shouldReturnEmptyList() throws Exception {
+        Usuario usuario = authenticatedUser();
+        when(authService.obterUsuarioAutenticado("valid-token")).thenReturn(usuario);
+        when(projetoService.listarIdsPorOrganizacaoOuMembro(8, 21))
+                .thenReturn(List.of(23));
+
+        mockMvc.perform(get("/api/tarefas")
+                        .param("projetoId", "99")
+                        .header("Authorization", "Bearer valid-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        verifyNoInteractions(tarefaService);
+    }
+
+    private Usuario authenticatedUser() {
+        Usuario usuario = new Usuario();
+        usuario.setId(21);
+        usuario.setOrganizacaoId(8);
+        return usuario;
     }
 }

@@ -8,6 +8,7 @@ import com.avantt_backend.exception.ConflictException;
 import com.avantt_backend.exception.GlobalExceptionHandler;
 import com.avantt_backend.service.UsuarioService;
 import com.avantt_backend.service.AuthService;
+import com.avantt_backend.service.ProjetoService;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Arrays;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -56,6 +59,9 @@ class UsuarioControllerTest {
 
     @Mock
     private AuthService authService;
+
+    @Mock
+    private ProjetoService projetoService;
 
     @InjectMocks
     private UsuarioController usuarioController;
@@ -96,11 +102,13 @@ class UsuarioControllerTest {
         req.setName("Bruno");
         req.setEmail("bruno@example.com");
         req.setPerfilId(2);
+        req.setPapel("developer");
 
         UsuarioResponseDTO resp = new UsuarioResponseDTO();
         resp.setId("1");
         resp.setName("Bruno");
         resp.setEmail("bruno@example.com");
+        resp.setPapel("developer");
 
         configurarAutenticacao();
 
@@ -113,13 +121,17 @@ class UsuarioControllerTest {
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("1"))
-                .andExpect(jsonPath("$.name").value("Bruno"));
+                .andExpect(jsonPath("$.name").value("Bruno"))
+                .andExpect(jsonPath("$.papel").value("developer"));
 
         verify(authService).obterUsuarioAutenticado(TOKEN);
 
+        ArgumentCaptor<UsuarioRequestDTO> requestCaptor =
+                ArgumentCaptor.forClass(UsuarioRequestDTO.class);
         verify(usuarioService).create(
-                any(UsuarioRequestDTO.class),
+                requestCaptor.capture(),
                 eq(ORGANIZACAO_ID));
+        assertEquals("developer", requestCaptor.getValue().getPapel());
     }
 
     @Test
@@ -167,15 +179,33 @@ class UsuarioControllerTest {
         u2.setId("2");
         u2.setName("B");
 
-        when(usuarioService.listAll(null))
+        configurarAutenticacao();
+        when(projetoService.listarIdsPorOrganizacaoOuMembro(ORGANIZACAO_ID, 10))
+                .thenReturn(Arrays.asList(11, 12));
+        when(usuarioService.listForOrganization(
+                ORGANIZACAO_ID,
+                null,
+                Arrays.asList(11, 12)))
                 .thenReturn(Arrays.asList(u1, u2));
 
         mockMvc.perform(get("/api/usuarios")
+                        .header("Authorization", "Bearer " + TOKEN)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)));
 
-        verify(usuarioService).listAll(null);
+        verify(usuarioService).listForOrganization(
+                ORGANIZACAO_ID,
+                null,
+                Arrays.asList(11, 12));
+    }
+
+    @Test
+    void getList_withoutToken_shouldReturn401() throws Exception {
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(usuarioService, projetoService, authService);
     }
 
     @Test

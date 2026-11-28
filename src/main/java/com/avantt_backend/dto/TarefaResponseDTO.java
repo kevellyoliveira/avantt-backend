@@ -2,6 +2,7 @@
 package com.avantt_backend.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -30,7 +31,11 @@ public class TarefaResponseDTO {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate plannedEnd;
 
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate startDate;
+
     private Integer estimatedHours;
+    private BigDecimal hoursSpent;
     private String blockedBy;
     private String description;
     private List<Integer> tagIds;
@@ -167,12 +172,28 @@ public class TarefaResponseDTO {
         this.plannedEnd = plannedEnd;
     }
 
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
     public Integer getEstimatedHours() {
         return estimatedHours;
     }
 
     public void setEstimatedHours(Integer estimatedHours) {
         this.estimatedHours = estimatedHours;
+    }
+
+    public BigDecimal getHoursSpent() {
+        return hoursSpent;
+    }
+
+    public void setHoursSpent(BigDecimal hoursSpent) {
+        this.hoursSpent = hoursSpent;
     }
 
     public String getBlockedBy() {
