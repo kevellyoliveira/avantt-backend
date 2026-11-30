@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PingController {
 
     // Multiple aliases to help debugging frontend path mismatches
-    @GetMapping({"/ping", "/api/ping", "/organizacoes/ping", "/api/organizacoes/ping"})
+    @GetMapping({"/ping", "/health", "/api/ping", "/api/health", "/organizacoes/ping", "/api/organizacoes/ping"})
     public ResponseEntity<String> ping() {
         return ResponseEntity.ok("pong");
     }
