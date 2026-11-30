@@ -28,6 +28,11 @@ public class EmailService {
             String assunto,
             String mensagem) {
 
+        System.out.println("========== CONFIGURACAO EMAIL ==========");
+        System.out.println("Remetente configurado: " + remetente);
+        System.out.println("Destinatario: " + destinatario);
+        System.out.println("========================================");
+
         SimpleMailMessage email = new SimpleMailMessage();
 
         email.setFrom(remetente);
@@ -38,9 +43,6 @@ public class EmailService {
         mailSender.send(email);
     }
 
-    /**
-     * Envia o e-mail de recuperação de senha.
-     */
     public void enviarEmailRecuperacaoSenha(
             String destinatario,
             String nomeUsuario,
@@ -63,9 +65,6 @@ public class EmailService {
         enviarEmail(destinatario, assunto, mensagem);
     }
 
-    /**
-     * Envia aviso de prazo de conclusão de projeto.
-     */
     public void enviarAvisoPrazoProjeto(
             Projeto projeto,
             Usuario gestor) {
