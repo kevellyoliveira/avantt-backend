@@ -56,46 +56,42 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_returnsNullWhenEmailExists() {
-
-        when(usuarioRepository.existsByEmail("a@b.com"))
-                .thenReturn(true);
-
+    void register_rejectsPublicDeveloperRegistration() {
         RegisterRequestDTO req = new RegisterRequestDTO();
         req.setEmail("a@b.com");
         req.setName("A");
         req.setPassword("pw");
 
-        var res = authService.register(req);
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> authService.register(req)
+        );
 
-        assertNull(res);
-
-        verify(usuarioRepository).existsByEmail("a@b.com");
-        verifyNoInteractions(emailService, conviteService);
+        assertEquals(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                exception.getStatusCode()
+        );
+        verifyNoInteractions(usuarioRepository, emailService, conviteService);
     }
 
     @Test
-    void register_sendsFirstAccessInvitation() {
-        Perfil perfil = new Perfil();
-        perfil.setId(3);
-        when(perfilRepository.findByNome("Colaborador")).thenReturn(perfil);
-        when(usuarioRepository.save(any(Usuario.class)))
-                .thenAnswer(invocation -> {
-                    Usuario usuario = invocation.getArgument(0);
-                    usuario.setId(17);
-                    return usuario;
-                });
-
+    void register_publicDeveloperRegistrationIsForbidden() {
         RegisterRequestDTO request = new RegisterRequestDTO();
         request.setName("Nova desenvolvedora");
         request.setEmail("dev@example.com");
         request.setPassword("senha-segura");
         request.setRole("Colaborador");
 
-        var response = authService.register(request);
+        var exception = assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> authService.register(request)
+        );
 
-        assertEquals("17", response.getId());
-        verify(conviteService).convidarSeNecessario(17);
+        assertEquals(
+                org.springframework.http.HttpStatus.FORBIDDEN,
+                exception.getStatusCode()
+        );
+        verifyNoInteractions(usuarioRepository, conviteService, emailService);
     }
 
     @Test
@@ -243,6 +239,30 @@ class AuthServiceTest {
                         anyString(),
                         anyString()
                 );
+    }
+
+    @Test
+    void iniciarPrimeiroAcesso_enviaLinkDeSenhaECodigoDeAcesso() {
+        Usuario usuario = new Usuario();
+        usuario.setId(21);
+        usuario.setNome("Nova desenvolvedora");
+        usuario.setEmail("nova@example.com");
+        usuario.setPrimeiroAcessoValidado(false);
+
+        when(usuarioRepository.findById(21)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(any(Usuario.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        authService.iniciarPrimeiroAcesso(21);
+
+        assertNotNull(usuario.getResetToken());
+        assertNotNull(usuario.getResetTokenExpiry());
+        verify(emailService).enviarEmailDefinicaoSenha(
+                eq("nova@example.com"),
+                eq("Nova desenvolvedora"),
+                contains("resetToken=")
+        );
+        verify(conviteService).convidarSeNecessario(21);
     }
 
     @Test

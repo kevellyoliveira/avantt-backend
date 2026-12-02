@@ -50,6 +50,9 @@ class UsuarioServiceTest {
     private PerfilRepository perfilRepository;
 
     @Mock
+    private AuthService authService;
+
+    @Mock
     private EntityManager em;
 
     @InjectMocks
@@ -148,6 +151,7 @@ class UsuarioServiceTest {
 
         verify(em).flush();
         verify(em).refresh(any(Usuario.class));
+        verify(authService).iniciarPrimeiroAcesso(1);
     }
 
     @Test

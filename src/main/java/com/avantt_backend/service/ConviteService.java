@@ -84,7 +84,7 @@ public class ConviteService {
         String codigoHash = gerarHash(codigo);
 
         usuario.setConviteTokenHash(codigoHash);
-        usuario.setConviteTokenExpiry(agora.plusMinutes(15));
+        usuario.setConviteTokenExpiry(agora.plusHours(2));
 
         // Invalida qualquer sessão anterior enquanto o primeiro acesso
         // ainda não tiver sido validado.
@@ -100,7 +100,7 @@ public class ConviteService {
                         + "Para confirmar seu primeiro acesso, informe o código abaixo "
                         + "na tela de validação após fazer login:\n\n"
                         + "Código: " + codigo + "\n\n"
-                        + "Este código é válido por 15 minutos e pode ser utilizado "
+                        + "Este código é válido por 2 horas e pode ser utilizado "
                         + "uma única vez.\n\n"
                         + "Se você não esperava este acesso, entre em contato com "
                         + "o responsável pelo projeto.\n\n"

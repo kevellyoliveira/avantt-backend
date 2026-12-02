@@ -26,6 +26,7 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final ExistenceRepository existenceRepository;
     private final PerfilRepository perfilRepository;
+    private final AuthService authService;
 
     @PersistenceContext
     private EntityManager em;
@@ -33,11 +34,13 @@ public class UsuarioService {
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             ExistenceRepository existenceRepository,
-            PerfilRepository perfilRepository) {
+            PerfilRepository perfilRepository,
+            AuthService authService) {
 
         this.usuarioRepository = usuarioRepository;
         this.existenceRepository = existenceRepository;
         this.perfilRepository = perfilRepository;
+        this.authService = authService;
     }
 
     /*
@@ -92,6 +95,8 @@ public class UsuarioService {
 
         em.flush();
         em.refresh(saved);
+
+        authService.iniciarPrimeiroAcesso(saved.getId());
 
         UsuarioResponseDTO f = new UsuarioResponseDTO();
 

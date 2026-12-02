@@ -58,51 +58,11 @@ public class AuthService {
         this.conviteService = conviteService;
     }
 
-    @Transactional
     public UsuarioResponseDTO register(RegisterRequestDTO req) {
-
-        String email = req.getEmail() == null
-                ? null
-                : req.getEmail().trim().toLowerCase(Locale.ROOT);
-
-        if (email == null || email.isBlank()) {
-            throw new com.avantt_backend.exception.ApiException(
-                    "email é obrigatório");
-        }
-
-        if (usuarioRepository.existsByEmail(email)) {
-            return null;
-        }
-
-        log.info("Register request received: name='{}' email='{}' role='{}'",
-                req.getName(), email, req.getRole());
-
-        Usuario u = new Usuario();
-
-        u.setNome(req.getName());
-        u.setEmail(email);
-        u.setCargo(req.getRole());
-        u.setPapel("developer");
-        u.setOrganizacaoId(1);
-        u.setSenha(passwordEncoder.encode(req.getPassword()));
-
-        Integer defaultPerfilId = getOrCreatePerfilId("Colaborador");
-        u.setPerfilId(defaultPerfilId);
-
-        u.setPrimeiroAcessoValidado(false);
-
-        Usuario saved = usuarioRepository.save(u);
-        conviteService.convidarSeNecessario(saved.getId());
-
-        log.info(
-                "Usuario saved: id={} nome='{}' email='{}' perfilId='{}' organizacaoId='{}'",
-                saved.getId(),
-                saved.getNome(),
-                saved.getEmail(),
-                saved.getPerfilId(),
-                saved.getOrganizacaoId());
-
-        return toResponseDTO(saved);
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Desenvolvedores devem ser cadastrados pelo gestor da organização."
+        );
     }
 
     @Transactional
@@ -317,23 +277,46 @@ public class AuthService {
 
         usuarioRepository.save(u);
 
+        emailService.enviarEmailRecuperacaoSenha(
+                email,
+                u.getNome(),
+                criarLinkRedefinicaoSenha(token)
+        );
+
+        log.info("Solicitação de recuperação de senha processada para usuário cadastrado.");
+    }
+
+    @Transactional
+    public void iniciarPrimeiroAcesso(Integer usuarioId) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Usuário não encontrado para iniciar o primeiro acesso."
+                ));
+
+        String resetToken = UUID.randomUUID().toString();
+        usuario.setResetToken(resetToken);
+        usuario.setResetTokenExpiry(LocalDateTime.now().plusHours(2));
+        usuarioRepository.save(usuario);
+
+        emailService.enviarEmailDefinicaoSenha(
+                usuario.getEmail(),
+                usuario.getNome(),
+                criarLinkRedefinicaoSenha(resetToken)
+        );
+        conviteService.convidarSeNecessario(usuarioId);
+    }
+
+    private String criarLinkRedefinicaoSenha(String token) {
         String baseUrl = frontendUrl.endsWith("/")
                 ? frontendUrl.substring(0, frontendUrl.length() - 1)
                 : frontendUrl;
 
-        String link = UriComponentsBuilder
+        return UriComponentsBuilder
                 .fromUriString(baseUrl)
                 .queryParam("resetToken", token)
                 .build()
                 .toUriString();
-
-        emailService.enviarEmailRecuperacaoSenha(
-                email,
-                u.getNome(),
-                link
-        );
-
-        log.info("Solicitação de recuperação de senha processada para usuário cadastrado.");
     }
 
     /**

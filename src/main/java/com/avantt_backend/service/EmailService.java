@@ -65,6 +65,26 @@ public class EmailService {
         enviarEmail(destinatario, assunto, mensagem);
     }
 
+    public void enviarEmailDefinicaoSenha(
+            String destinatario,
+            String nomeUsuario,
+            String linkDefinicao) {
+
+        String assunto = "Defina sua senha - Avantt";
+
+        String mensagem = "Olá, " + nomeUsuario + "!\n\n"
+                + "Sua conta foi cadastrada na plataforma Avantt.\n\n"
+                + "Para definir sua senha e concluir o primeiro acesso, "
+                + "acesse o link abaixo:\n\n"
+                + linkDefinicao + "\n\n"
+                + "Este link é válido por 2 horas e poderá ser utilizado "
+                + "apenas uma vez.\n\n"
+                + "Atenciosamente,\n"
+                + "Equipe Avantt.";
+
+        enviarEmail(destinatario, assunto, mensagem);
+    }
+
     public void enviarAvisoPrazoProjeto(
             Projeto projeto,
             Usuario gestor) {
