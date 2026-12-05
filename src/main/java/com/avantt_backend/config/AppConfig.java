@@ -32,8 +32,8 @@ import org.slf4j.LoggerFactory;
 @EnableWebMvc
 public class AppConfig implements WebMvcConfigurer {
 
-    // Defina em application.properties: app.cors.allowed-origins=http://localhost:8443,https://meu-frontend.com
-    @Value("${app.cors.allowed-origins:http://localhost:8443}")
+    // Override with CORS_ALLOWED_ORIGINS when the deployment uses different frontend hosts.
+    @Value("${app.cors.allowed-origins:http://localhost:8443,https://v1.avantt.gleeze.com,https://v2.avantt.gleeze.com}")
     private String allowedOrigins;
 
     private static final Logger logger = LoggerFactory.getLogger(AppConfig.class);
